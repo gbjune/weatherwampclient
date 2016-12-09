@@ -2,15 +2,50 @@ from autobahn.twisted.wamp import ApplicationRunner
 from autobahn.twisted.wamp import ApplicationSession
 from twisted.internet.defer import inlineCallbacks
 
+import socket
+
+from uptime import uptime
+
 class MyComponent(ApplicationSession):
+    def uptime(self):
+        return int(uptime())
+
+    def deviceId(self):
+        return self.get_mac_addr('eno1')
+
+    def get_mac_addr(self, iface):
+        addrfile = open("/sys/class/net/{}/address".format(iface), "r")
+        mac = addrfile.readline().strip()
+        addrfile.close()
+        return mac.translate(mac.maketrans("abcdef", "ABCDEF"))
+
+
+    def get_my_ip(self):
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+            s.connect(("test.geirbjune.com", 443))
+            return s.getsockname()[0]
+
+    def get_git_rev():
+        return subprocess.check_output(
+            ["git", "describe", "--dirty", "--always", "--tags"]).decode("utf-8").strip()
+
+
     @inlineCallbacks
     def onJoin(self, details):
-        print("session joined")
+        print("session joined {} ".format(self.deviceId()))
+
+        uptimefunc = "com.geirbjune.utils.{}.uptime".format(self.deviceId())
+        ipfunc = "com.geirbjune.utils.{}.ip".format(self.deviceId())
+
+        yield self.register(self.uptime, uptimefunc)
+        yield self.register(self.get_my_ip, ipfunc)
+
         try:
-            res = yield self.call(u'com.geirbjune.utils.add2', 3, 4)
-            print("add2 result: {}".format(res))
+            res = yield self.call(u'com.geirbjune.weather.register', self.deviceId())
+            print("registered: {}".format(res))
+
         except Exception as e:
-            print("add2 error: {0}".format(e))
+            print("register exception: {0}".format(e))
 
 
 runner = ApplicationRunner(url=u"ws://test.geirbjune.com:8080/ws",
