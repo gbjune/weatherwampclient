@@ -11,7 +11,10 @@ class MyComponent(ApplicationSession):
         return int(uptime())
 
     def deviceId(self):
-        return self.get_mac_addr('eno1')
+        try:
+            return self.get_mac_addr('eth0')
+        except Exception as e:
+            return self.get_mac_addr('eno1')
 
     def get_mac_addr(self, iface):
         addrfile = open("/sys/class/net/{}/address".format(iface), "r")
