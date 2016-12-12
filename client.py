@@ -5,57 +5,61 @@ from twisted.internet.defer import inlineCallbacks
 import socket
 
 from uptime import uptime
-import platform
 
+from utils import utils
+
+from dothat import lcd
+
+class Display:
+    has_display = False
+
+    def __init__(self):
+        self.has_display = utils.is_rpi_with_display_hat()
+        if (self.has_display):
+            lcd.clear()
+            lcd.set_contrast(50)
+
+    def display_line(self, line, string):
+        if (not self.has_display):
+            return
+
+        if (len(string) > 16):
+            print("Error with string length > 16")
+
+        pos = int((16 - len(string)) / 2)
+        if (line < 0):
+            line = 0
+        if (line > 2):
+            line = 2
+
+        lcd.set_cursor_position(pos, line)
+        lcd.write(string)
 
 class MyComponent(ApplicationSession):
 
-    has_hat = False;
+    display = Display()
 
     def uptime(self):
+        upt  = int(uptime())
+        self.display.display_line(1, "Uptime: {}".format(upt))
         return int(uptime())
 
     def deviceId(self):
         try:
-            return self.get_mac_addr('eth0')
+            return utils.get_mac_addr('eth0')
         except Exception as e:
-            return self.get_mac_addr('eno1')
-
-    def get_mac_addr(self, iface):
-        with open("/sys/class/net/{}/address".format(iface), "r") as addrfile:
-            mac = addrfile.readline().strip()
-            return mac.translate(mac.maketrans("abcdef", "ABCDEF"))
-        return ""
-
+            return utils.get_mac_addr('eno1')
 
     def get_my_ip(self):
         with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
             s.connect(("test.geirbjune.com", 443))
+            self.display.display_line(0, "IP: {}".format(s.getsockname()[0]))
             return s.getsockname()[0]
-
-    def get_git_rev():
-        return subprocess.check_output(
-            ["git", "describe", "--dirty", "--always", "--tags"]).decode("utf-8").strip()
-
-    def is_rpi(self):
-        return platform.machine() == "armv7l"
-
-    def is_rpi_with_display_hat(self):
-        if (self.is_rpi()):
-            try:
-                with open("/proc/device-tree/hat/product", "r") as f:
-                    name = f.readline()
-                    print("Name = -{}-".format(name))
-                    return name.find('Display-o-Tron HAT') != -1
-            except Exception as e:
-                print("exception detecting hat: {}".format(e))
-        return False
 
     @inlineCallbacks
     def onJoin(self, details):
-        self.has_hat = self.is_rpi_with_display_hat()
+        self.display.display_line(2, "Connected");
         print("session joined {} ".format(self.deviceId()))
-        print("is pi: {}, has hat: {}".format(self.is_rpi(), self.has_hat))
 
         uptimefunc = "com.geirbjune.utils.{}.uptime".format(self.deviceId())
         ipfunc = "com.geirbjune.utils.{}.ip".format(self.deviceId())
@@ -65,8 +69,6 @@ class MyComponent(ApplicationSession):
 
         try:
             res = yield self.call(u'com.geirbjune.weather.register', self.deviceId())
-            print("registered: {}".format(res))
-
         except Exception as e:
             print("register exception: {0}".format(e))
 

@@ -1,0 +1,21 @@
+import platform
+
+def is_rpi():
+    return platform.machine() == "armv7l"
+
+def is_rpi_with_display_hat():
+    if (is_rpi()):
+        try:
+            with open("/proc/device-tree/hat/product", "r") as f:
+                name = f.readline()
+                return name.find('Display-o-Tron HAT') != -1
+        except Exception as e:
+            print("exception detecting hat: {}".format(e))
+    return False
+
+
+def get_mac_addr(iface):
+    with open("/sys/class/net/{}/address".format(iface), "r") as addrfile:
+        mac = addrfile.readline().strip()
+        return mac.translate(mac.maketrans("abcdef", "ABCDEF"))
+    return ""
