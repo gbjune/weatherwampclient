@@ -50,7 +50,8 @@ class MyComponent(ApplicationSession):
         except Exception as e:
             print("register exception: {0}".format(e))
 
+if (__name__ == "__main__"):
+    runner = ApplicationRunner(url=u"ws://test.geirbjune.com:8080/ws",
+                               realm=u"realm1")
 
-runner = ApplicationRunner(url=u"ws://test.geirbjune.com:8080/ws",
-                           realm=u"realm1")
-runner.run(MyComponent)
+    runner.run(MyComponent)
