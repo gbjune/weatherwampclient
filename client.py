@@ -8,19 +8,21 @@ from uptime import uptime
 
 from utils import utils
 
-from dothat import lcd
-
-class Display:
+if (utils.is_rpi_with_display_hat()):
+    from dothat import lcd
+    has_display = True
+else:
     has_display = False
 
+class Display:
     def __init__(self):
-        self.has_display = utils.is_rpi_with_display_hat()
-        if (self.has_display):
+        global has_display
+        if (has_display):
             lcd.clear()
             lcd.set_contrast(50)
 
     def display_line(self, line, string):
-        if (not self.has_display):
+        if (not has_display):
             return
 
         if (len(string) > 16):
