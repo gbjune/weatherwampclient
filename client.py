@@ -17,10 +17,10 @@ class MyComponent(ApplicationSession):
             return self.get_mac_addr('eno1')
 
     def get_mac_addr(self, iface):
-        addrfile = open("/sys/class/net/{}/address".format(iface), "r")
-        mac = addrfile.readline().strip()
-        addrfile.close()
-        return mac.translate(mac.maketrans("abcdef", "ABCDEF"))
+        with open("/sys/class/net/{}/address".format(iface), "r") as addrfile:
+            mac = addrfile.readline().strip()
+            return mac.translate(mac.maketrans("abcdef", "ABCDEF"))
+        return ""
 
 
     def get_my_ip(self):
