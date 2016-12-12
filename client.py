@@ -5,8 +5,13 @@ from twisted.internet.defer import inlineCallbacks
 import socket
 
 from uptime import uptime
+import platform
+
 
 class MyComponent(ApplicationSession):
+
+    has_hat = False;
+
     def uptime(self):
         return int(uptime())
 
@@ -32,10 +37,25 @@ class MyComponent(ApplicationSession):
         return subprocess.check_output(
             ["git", "describe", "--dirty", "--always", "--tags"]).decode("utf-8").strip()
 
+    def is_rpi(self):
+        return platform.machine() == "armv7l"
+
+    def is_rpi_with_display_hat(self):
+        if (self.is_rpi()):
+            try:
+                with open("/proc/device-tree/hat/product", "r") as f:
+                    name = f.readline()
+                    print("Name = -{}-".format(name))
+                    return name.find('Display-o-Tron HAT') != -1
+            except Exception as e:
+                print("exception detecting hat: {}".format(e))
+        return False
 
     @inlineCallbacks
     def onJoin(self, details):
+        self.has_hat = self.is_rpi_with_display_hat()
         print("session joined {} ".format(self.deviceId()))
+        print("is pi: {}, has hat: {}".format(self.is_rpi(), self.has_hat))
 
         uptimefunc = "com.geirbjune.utils.{}.uptime".format(self.deviceId())
         ipfunc = "com.geirbjune.utils.{}.ip".format(self.deviceId())
