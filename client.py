@@ -1,28 +1,27 @@
-from autobahn.twisted.wamp import ApplicationRunner
-from autobahn.twisted.wamp import ApplicationSession
-from twisted.internet.defer import inlineCallbacks
 
+import asyncio
+from autobahn.asyncio.wamp import ApplicationRunner, ApplicationSession
+
+import time
 import socket
-
 from uptime import uptime
-
 from utils import utils
+import sys
 
 if (utils.is_rpi_with_display_hat()):
     from dothat import lcd
-    has_display = True
-else:
-    has_display = False
 
 class Display:
+    has_display = False
+
     def __init__(self):
-        global has_display
-        if (has_display):
+        self.has_display = utils.is_rpi_with_display_hat()
+        if (self.has_display):
             lcd.clear()
             lcd.set_contrast(50)
 
     def display_line(self, line, string):
-        if (not has_display):
+        if (not self.has_display):
             return
 
         if (len(string) > 16):
@@ -58,24 +57,40 @@ class MyComponent(ApplicationSession):
             self.display.display_line(0, "IP: {}".format(s.getsockname()[0]))
             return s.getsockname()[0]
 
-    @inlineCallbacks
-    def onJoin(self, details):
-        self.display.display_line(2, "Connected");
+    def onLeave(self, details):
+        self.display.display_line(2, "Left session")
+        print("Leaving session")
+        
+    def onDisconnect(self, details):
+        self.display.display_line(2, "Disconnected")
+        print("Disconnected")
+
+    async def onJoin(self, details):
+        self.display.display_line(2, "Connected")
         print("session joined {} ".format(self.deviceId()))
 
         uptimefunc = "com.geirbjune.utils.{}.uptime".format(self.deviceId())
         ipfunc = "com.geirbjune.utils.{}.ip".format(self.deviceId())
 
-        yield self.register(self.uptime, uptimefunc)
-        yield self.register(self.get_my_ip, ipfunc)
+        await self.register(self.uptime, uptimefunc)
+        await self.register(self.get_my_ip, ipfunc)
 
         try:
-            res = yield self.call(u'com.geirbjune.weather.register', self.deviceId())
+            res = await self.call(u'com.geirbjune.weather.register', self.deviceId())
         except Exception as e:
             print("register exception: {0}".format(e))
 
-if (__name__ == "__main__"):
-    runner = ApplicationRunner(url=u"ws://test.geirbjune.com:8080/ws",
-                               realm=u"realm1")
+        while True:
+            try:
+                heartbeat = await from self.call('com.geirbjune.weather.heartbeat',
+                                            self.deviceId())
+            except Exception as e:
+                print("heartbeat exception: {}".format(e))
+                
+            time.sleep(30)
 
+if (__name__ == "__main__"):
+    runner = ApplicationRunner("ws://test.geirbjune.com:8080/ws",
+                               realm="realm1")
     runner.run(MyComponent)
+    

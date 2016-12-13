@@ -19,3 +19,8 @@ def get_mac_addr(iface):
         mac = addrfile.readline().strip()
         return mac.translate(mac.maketrans("abcdef", "ABCDEF"))
     return ""
+
+def get_git_rev():
+        return subprocess.check_output(
+            ["git", "describe", "--dirty", "--always", "--tags"]).decode("utf-8").strip()
+
