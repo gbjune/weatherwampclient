@@ -1,6 +1,7 @@
 
 import asyncio
 from autobahn.asyncio.wamp import ApplicationRunner, ApplicationSession
+from asyncio import coroutine
 
 import time
 import socket
@@ -40,7 +41,7 @@ class MyComponent(ApplicationSession):
 
     display = Display()
 
-    def uptime(self):
+    async def uptime(self):
         upt  = int(uptime())
         self.display.display_line(1, "Uptime: {}".format(upt))
         return int(uptime())
@@ -51,7 +52,7 @@ class MyComponent(ApplicationSession):
         except Exception as e:
             return utils.get_mac_addr('eno1')
 
-    def get_my_ip(self):
+    async def get_my_ip(self):
         with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
             s.connect(("test.geirbjune.com", 443))
             self.display.display_line(0, "IP: {}".format(s.getsockname()[0]))
@@ -60,36 +61,55 @@ class MyComponent(ApplicationSession):
     def onLeave(self, details):
         self.display.display_line(2, "Left session")
         print("Leaving session")
+        asyncio.get_event_loop().stop()
         
-    def onDisconnect(self, details):
+    def onDisconnect(self):
         self.display.display_line(2, "Disconnected")
         print("Disconnected")
+        asyncio.get_event_loop().stop()
+        
+    @coroutine
+    def onJoin(self, details):
 
-    async def onJoin(self, details):
+        def uptime():
+            print("Called uptime()")
+            return self.uptime()
+
+        def ip():
+            print("Called ip()")
+            return self.get_my_ip()
+        
         self.display.display_line(2, "Connected")
         print("session joined {} ".format(self.deviceId()))
 
         uptimefunc = "com.geirbjune.utils.{}.uptime".format(self.deviceId())
         ipfunc = "com.geirbjune.utils.{}.ip".format(self.deviceId())
 
-        await self.register(self.uptime, uptimefunc)
-        await self.register(self.get_my_ip, ipfunc)
+        yield from self.register(uptime, uptimefunc)
+        yield from self.register(ip, ipfunc)
 
         try:
-            res = await self.call(u'com.geirbjune.weather.register', self.deviceId())
+            yield from self.call(u'com.geirbjune.weather.register', self.deviceId())
         except Exception as e:
             print("register exception: {0}".format(e))
 
+        yield from self.heartbeat()
+
+    @coroutine
+    def heartbeat(self):
         while True:
             try:
-                heartbeat = await from self.call('com.geirbjune.weather.heartbeat',
-                                            self.deviceId())
+                print("Calling heartbeat")
+                yield from self.call('com.geirbjune.weather.heartbeat',
+                                     self.deviceId())
             except Exception as e:
                 print("heartbeat exception: {}".format(e))
-                
-            time.sleep(30)
+
+            yield from asyncio.sleep(25)
+        
 
 if (__name__ == "__main__"):
+    asyncio.get_event_loop().set_debug(True)
     runner = ApplicationRunner("ws://test.geirbjune.com:8080/ws",
                                realm="realm1")
     runner.run(MyComponent)
