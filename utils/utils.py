@@ -1,12 +1,13 @@
 import platform
 import socket
 import subprocess
+import os
 
 def is_rpi():
     return platform.machine() == "armv7l"
 
 def is_rpi_with_display_hat():
-    if (is_rpi()):
+    if (is_rpi() and os.geteuid() == 0):
         try:
             with open("/proc/device-tree/hat/product", "r") as f:
                 name = f.readline()
