@@ -6,15 +6,21 @@ from twisted.internet.protocol import ReconnectingClientFactory
 from autobahn.twisted import wamp, websocket
 from twisted.python import log
 from twisted.internet import reactor
-from autobahn.wamp import types
+from autobahn.wamp import types, auth
 
 import time
 from uptime import uptime
 from utils import utils
 import sys
+import os
+import configparser
+import traceback
 
 if (utils.is_rpi_with_display_hat()):
     from dothat import lcd
+
+user=""
+secret=""
 
 class Display:
     has_display = False
@@ -58,6 +64,20 @@ class MyComponent(ApplicationSession):
     def onDisconnect(self):
         self.display.display_line(2, "Disconnected")
         print("Disconnected")
+
+    def onChallenge(self, challenge):
+        self.log.info("Challenge accepted")
+        if challenge.method == u"wampcra":
+            global secret
+            signature = auth.compute_wcs(secret.encode("utf8"),
+                                         challenge.extra['challenge'].encode("utf8"))
+            return signature.decode('ascii')
+
+    def onConnect(self):
+        self.log.info("onConnect")
+        global user
+        self.join(u"realm1", [u"wampcra"], user)
+
 
     @inlineCallbacks
     def onJoin(self, details):
@@ -106,6 +126,18 @@ class MyClientFactory(websocket.WampWebSocketClientFactory, ReconnectingClientFa
         self.retry(connector)
 
 if (__name__ == "__main__"):
+    parser = configparser.ConfigParser()
+    try:
+        parser.read(os.getcwd() + "/config.ini")
+    except Exception as e:
+        print("Error reading config file {}", type(e))
+#        traceback.print_exc()
+
+    global user
+    user = parser.get("auth", "user", fallback="anon")
+    global secret
+    secret = parser.get("auth", "secret", fallback="none")
+
     log.startLogging(sys.stdout)
     component_config = types.ComponentConfig(realm = "realm1")
     session_factory = wamp.ApplicationSessionFactory(config = component_config)
