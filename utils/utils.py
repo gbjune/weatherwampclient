@@ -1,4 +1,6 @@
 import platform
+import socket
+import subprocess
 
 def is_rpi():
     return platform.machine() == "armv7l"
@@ -24,3 +26,7 @@ def get_git_rev():
         return subprocess.check_output(
             ["git", "describe", "--dirty", "--always", "--tags"]).decode("utf-8").strip()
 
+def get_my_ip():
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+        s.connect(("test.geirbjune.com", 443))
+        return s.getsockname()[0]

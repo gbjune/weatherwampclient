@@ -1,10 +1,14 @@
 
 import asyncio
-from autobahn.asyncio.wamp import ApplicationRunner, ApplicationSession
-from asyncio import coroutine
+from autobahn.twisted.wamp import ApplicationRunner, ApplicationSession
+from twisted.internet.defer import inlineCallbacks
+from twisted.internet.protocol import ReconnectingClientFactory
+from autobahn.twisted import wamp, websocket
+from twisted.python import log
+from twisted.internet import reactor
+from autobahn.wamp import types
 
 import time
-import socket
 from uptime import uptime
 from utils import utils
 import sys
@@ -41,76 +45,78 @@ class MyComponent(ApplicationSession):
 
     display = Display()
 
-    async def uptime(self):
-        upt  = int(uptime())
-        self.display.display_line(1, "Uptime: {}".format(upt))
-        return int(uptime())
-
     def deviceId(self):
         try:
             return utils.get_mac_addr('eth0')
         except Exception as e:
             return utils.get_mac_addr('eno1')
 
-    async def get_my_ip(self):
-        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
-            s.connect(("test.geirbjune.com", 443))
-            self.display.display_line(0, "IP: {}".format(s.getsockname()[0]))
-            return s.getsockname()[0]
-
     def onLeave(self, details):
         self.display.display_line(2, "Left session")
-        print("Leaving session")
-        asyncio.get_event_loop().stop()
-        
+        print("Leaving session {} ", details)
+
     def onDisconnect(self):
         self.display.display_line(2, "Disconnected")
         print("Disconnected")
-        asyncio.get_event_loop().stop()
-        
-    @coroutine
+
+    @inlineCallbacks
     def onJoin(self, details):
 
-        def uptime():
-            print("Called uptime()")
-            return self.uptime()
+        self.isConnected = True
+
+        def uptimefunc():
+            upt = int(uptime())
+            self.display.display_line(1, "Uptime: {}".format(upt))
+            return upt
 
         def ip():
-            print("Called ip()")
-            return self.get_my_ip()
-        
+            retval = utils.get_my_ip()
+            self.display.display_line(0, "IP: {}".format(retval))
+            return retval
+
+        def revfunc():
+            return utils.get_git_rev()
+
         self.display.display_line(2, "Connected")
         print("session joined {} ".format(self.deviceId()))
 
-        uptimefunc = "com.geirbjune.utils.{}.uptime".format(self.deviceId())
-        ipfunc = "com.geirbjune.utils.{}.ip".format(self.deviceId())
+        prefix = "com.geirbjune.utils.{}".format(self.deviceId())
+        uptimefuncname = "{}.uptime".format(prefix)
+        ipfuncname = "{}.ip".format(prefix)
+        revfuncname = "{}.revision".format(prefix)
 
-        yield from self.register(uptime, uptimefunc)
-        yield from self.register(ip, ipfunc)
+        yield self.register(uptimefunc, uptimefuncname)
+        yield self.register(ip, ipfuncname)
+        yield self.register(revfunc, revfuncname)
 
         try:
-            yield from self.call(u'com.geirbjune.weather.register', self.deviceId())
+            self.call(u'com.geirbjune.weather.register', self.deviceId())
         except Exception as e:
-            print("register exception: {0}".format(e))
+            print("register exception: {}".format(e))
 
-        yield from self.heartbeat()
+class MyClientFactory(websocket.WampWebSocketClientFactory, ReconnectingClientFactory):
+    maxDelay = 30
 
-    @coroutine
-    def heartbeat(self):
-        while True:
-            try:
-                print("Calling heartbeat")
-                yield from self.call('com.geirbjune.weather.heartbeat',
-                                     self.deviceId())
-            except Exception as e:
-                print("heartbeat exception: {}".format(e))
+    def clientConnectionFailed(self, connector, reason):
+        print("Client connection failed .. retrying ..")
+        self.retry(connector)
 
-            yield from asyncio.sleep(25)
-        
+    def clientConnectionLost(self, connector, reason):
+        print("Client connection lost .. retrying ..")
+        self.retry(connector)
 
 if (__name__ == "__main__"):
-    asyncio.get_event_loop().set_debug(True)
-    runner = ApplicationRunner("ws://test.geirbjune.com:8080/ws",
-                               realm="realm1")
-    runner.run(MyComponent)
-    
+    log.startLogging(sys.stdout)
+    component_config = types.ComponentConfig(realm = "realm1")
+    session_factory = wamp.ApplicationSessionFactory(config = component_config)
+    session_factory.session = MyComponent
+
+    transport_factory = MyClientFactory(session_factory)
+
+    transport_factory.host = 'test.geirbjune.com'
+    transport_factory.port = 8080
+    transport_factory.resource = '/ws'
+    websocket.connectWS(transport_factory)
+
+    reactor.run()
+    print("Exited runner")
