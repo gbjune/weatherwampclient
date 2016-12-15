@@ -50,6 +50,8 @@ class MyComponent(ApplicationSession):
     def onConnect(self):
         self.display = Display()
         self.sensors = Sensors(self.deviceId())
+        self.rev = utils.get_git_rev()
+
         self.log.info("onConnect")
         global user
         self.join(u"realm1", [u"wampcra"], user)
@@ -66,7 +68,7 @@ class MyComponent(ApplicationSession):
 
         def getsensorvalue(sensortype, id):
             return self.sensors.readSensor(sensortype, id)
-        
+
         def uptimefunc():
             upt = int(uptime())
             self.display.display_line(1, "Uptime: {}".format(upt))
@@ -78,14 +80,14 @@ class MyComponent(ApplicationSession):
             return retval
 
         def revfunc():
-            return utils.get_git_rev()
+            return self.rev;
 
         self.display.display_line(2, "Connected")
         print("session joined {} ".format(self.deviceId()))
 
         getsensorsfuncname = "com.geirbjune.weather.{}.sensors".format(self.deviceId())
         getsensorvaluefuncname = "com.geirbjune.weather.{}.getsensor".format(self.deviceId())
-        
+
         prefix = "com.geirbjune.utils.{}".format(self.deviceId())
         uptimefuncname = "{}.uptime".format(prefix)
         ipfuncname = "{}.ip".format(prefix)
