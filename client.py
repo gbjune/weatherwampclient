@@ -10,46 +10,20 @@ from autobahn.wamp import types, auth
 
 import time
 from uptime import uptime
-from utils import utils
 import sys
 import os
 import configparser
 import traceback
 
-if (utils.is_rpi_with_display_hat()):
-    from dothat import lcd
+from sensor import Sensors
+import utils
+from display import Display
+
 
 user=""
 secret=""
 
-class Display:
-    has_display = False
-
-    def __init__(self):
-        self.has_display = utils.is_rpi_with_display_hat()
-        if (self.has_display):
-            lcd.clear()
-            lcd.set_contrast(50)
-
-    def display_line(self, line, string):
-        if (not self.has_display):
-            return
-
-        if (len(string) > 16):
-            print("Error with string length > 16")
-
-        pos = int((16 - len(string)) / 2)
-        if (line < 0):
-            line = 0
-        if (line > 2):
-            line = 2
-
-        lcd.set_cursor_position(pos, line)
-        lcd.write(string)
-
 class MyComponent(ApplicationSession):
-
-    display = Display()
 
     def deviceId(self):
         try:
@@ -74,6 +48,8 @@ class MyComponent(ApplicationSession):
             return signature.decode('ascii')
 
     def onConnect(self):
+        self.display = Display()
+        self.sensors = Sensors(self.deviceId())
         self.log.info("onConnect")
         global user
         self.join(u"realm1", [u"wampcra"], user)
@@ -84,6 +60,13 @@ class MyComponent(ApplicationSession):
 
         self.isConnected = True
 
+        def getsensors():
+            sensors = self.sensors.getSensors()
+            return sensors
+
+        def getsensorvalue(sensortype, id):
+            return self.sensors.readSensor(sensortype, id)
+        
         def uptimefunc():
             upt = int(uptime())
             self.display.display_line(1, "Uptime: {}".format(upt))
@@ -100,6 +83,9 @@ class MyComponent(ApplicationSession):
         self.display.display_line(2, "Connected")
         print("session joined {} ".format(self.deviceId()))
 
+        getsensorsfuncname = "com.geirbjune.weather.{}.sensors".format(self.deviceId())
+        getsensorvaluefuncname = "com.geirbjune.weather.{}.getsensor".format(self.deviceId())
+        
         prefix = "com.geirbjune.utils.{}".format(self.deviceId())
         uptimefuncname = "{}.uptime".format(prefix)
         ipfuncname = "{}.ip".format(prefix)
@@ -108,12 +94,25 @@ class MyComponent(ApplicationSession):
         yield self.register(uptimefunc, uptimefuncname)
         yield self.register(ip, ipfuncname)
         yield self.register(revfunc, revfuncname)
+        yield self.register(getsensors, getsensorsfuncname)
+        yield self.register(getsensorvalue, getsensorvaluefuncname)
 
-        try:
-            self.call(u'com.geirbjune.weather.register', self.deviceId())
-        except Exception as e:
-            print("register exception: {}".format(e))
+        retry = 5
+        done = False
+        while (retry > 0 and not done):
+            try:
+                self.call(u'com.geirbjune.weather.register', self.deviceId())
+                done = True
 
+            except Exception as e:
+                retry -= 1
+                time.sleep(5)
+                print("register exception: {}".format(e))
+
+        if (not done):
+            print("Error registering")
+                    
+                
 class MyClientFactory(websocket.WampWebSocketClientFactory, ReconnectingClientFactory):
     maxDelay = 30
 

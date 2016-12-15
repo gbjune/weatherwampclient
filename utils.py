@@ -15,7 +15,7 @@ def is_rpi_with_display_hat():
         except Exception as e:
             print("exception detecting hat: {}".format(e))
     return False
-
+    
 
 def get_mac_addr(iface):
     with open("/sys/class/net/{}/address".format(iface), "r") as addrfile:
@@ -24,8 +24,8 @@ def get_mac_addr(iface):
     return ""
 
 def get_git_rev():
-        return subprocess.check_output(
-            ["git", "describe", "--dirty", "--always", "--tags"]).decode("utf-8").strip()
+    return subprocess.check_output(
+        ["git", "describe", "--dirty", "--always", "--tags"]).decode("utf-8").strip()
 
 def get_my_ip():
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
