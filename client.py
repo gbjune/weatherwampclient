@@ -48,13 +48,15 @@ class MyComponent(ApplicationSession):
             return signature.decode('ascii')
 
     def onConnect(self):
-        self.display = Display()
-        self.sensors = Sensors(self.deviceId())
-        self.rev = utils.get_git_rev()
-
         self.log.info("onConnect")
         global user
         self.join(u"realm1", [u"wampcra"], user)
+
+    def __init__(self, config):
+        super(MyComponent, self).__init__(config)
+        self.display = Display()
+        self.sensors = Sensors(self.deviceId())
+        self.rev = utils.get_git_rev()
 
 
     @inlineCallbacks
