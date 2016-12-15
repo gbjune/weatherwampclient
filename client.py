@@ -15,11 +15,12 @@ import os
 import configparser
 import traceback
 
+import utils
+
 if utils.is_rpi():
     import wiringpi
 
 from sensor import Sensors
-import utils
 from display import Display
 
 
