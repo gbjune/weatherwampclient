@@ -13,21 +13,22 @@ MCP9808 = collections.namedtuple('MCP9808', 'DeviceID fd')
 Sensor = collections.namedtuple('Sensor', 'Type ID')
 
 class Sensors():
-    
+
     def __init__(self, ID):
+        self.mcp9808_list = []
+        self.ds18b20_list = []
         if utils.is_rpi():
             wiringpi2.wiringPiSetupSys()
             self.scan_mcp_9808()
             self.scan_ds18b20()
             self.ID = ID
 
-        
+
     def scan_ds18b20(self):
         self.ds18b20_list = []
         for file_path in Path('/sys/bus/w1/devices/').glob('*/w1_slave'):
             self.ds18b20_list.append(file_path)
 
-    
     def scan_mcp_9808(self):
         self.mcp9808_list = []
         for addr in range(0x18, 0x18 + 8):
@@ -40,19 +41,19 @@ class Sensors():
             os.close(res)
 
 
-    
     def read_temperature_mcp9808_i2c(self, fd):
-        temp = wiringpi2.wiringPiI2CReadReg16(fd, 5)
-        #check MCP9808 register defs for the below
-        sign = (temp & 0x0010) == 0x0010
-        hi8bit = (temp & 0x000F) << 4
-        lo8bit = (temp & 0xFF00) >> 8
-        temperature = (lo8bit / float(16)) + float(hi8bit)
-        if sign:
-            temperature = 0 - (256 - temperature)
+        if (utils.is_rpi()):
+            temp = wiringpi2.wiringPiI2CReadReg16(fd, 5)
+            #check MCP9808 register defs for the below
+            sign = (temp & 0x0010) == 0x0010
+            hi8bit = (temp & 0x000F) << 4
+            lo8bit = (temp & 0xFF00) >> 8
+            temperature = (lo8bit / float(16)) + float(hi8bit)
+            if sign:
+                temperature = 0 - (256 - temperature)
 
-        return temperature
-    
+            return temperature
+
     def getSensors(self):
         sensors = []
         for mcp9808 in self.mcp9808_list:
@@ -72,6 +73,5 @@ class Sensors():
                     sensorid = mcp9808.DeviceID
             return ({"Value": val,
                      "ID" : "{}:02:{:02d}".format(self.ID, sensorid - 0x18)})
-        
 
         return None
