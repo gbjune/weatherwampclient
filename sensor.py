@@ -7,7 +7,7 @@ from autobahn.wamp.types import CallResult
 
 
 if utils.is_rpi():
-    import wiringpi2
+    import wiringpi
 
 MCP9808 = collections.namedtuple('MCP9808', 'DeviceID fd')
 Sensor = collections.namedtuple('Sensor', 'Type ID')
@@ -18,7 +18,7 @@ class Sensors():
         self.mcp9808_list = []
         self.ds18b20_list = []
         if utils.is_rpi():
-            wiringpi2.wiringPiSetupSys()
+            wiringpi.wiringPiSetupSys()
             self.scan_mcp_9808()
             self.scan_ds18b20()
             self.ID = ID
@@ -32,10 +32,10 @@ class Sensors():
     def scan_mcp_9808(self):
         self.mcp9808_list = []
         for addr in range(0x18, 0x18 + 8):
-            res = wiringpi2.wiringPiI2CSetup(addr)
-            val = wiringpi2.wiringPiI2CReadReg16(res, 6)
+            res = wiringpi.wiringPiI2CSetup(addr)
+            val = wiringpi.wiringPiI2CReadReg16(res, 6)
             if val & 0xFF00 == 0x5400:
-                wiringpi2.wiringPiI2CWriteReg16(res, 1, 0x0)
+                wiringpi.wiringPiI2CWriteReg16(res, 1, 0x0)
                 self.mcp9808_list.append(MCP9808(DeviceID=addr, fd=res))
         else:
             os.close(res)
@@ -43,7 +43,7 @@ class Sensors():
 
     def read_temperature_mcp9808_i2c(self, fd):
         if (utils.is_rpi()):
-            temp = wiringpi2.wiringPiI2CReadReg16(fd, 5)
+            temp = wiringpi.wiringPiI2CReadReg16(fd, 5)
             #check MCP9808 register defs for the below
             sign = (temp & 0x0010) == 0x0010
             hi8bit = (temp & 0x000F) << 4
@@ -53,6 +53,7 @@ class Sensors():
                 temperature = 0 - (256 - temperature)
 
             return temperature
+
 
     def getSensors(self):
         sensors = []
