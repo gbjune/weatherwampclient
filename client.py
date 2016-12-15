@@ -15,6 +15,9 @@ import os
 import configparser
 import traceback
 
+if utils.is_rpi():
+    import wiringpi
+
 from sensor import Sensors
 import utils
 from display import Display
@@ -129,6 +132,9 @@ class MyClientFactory(websocket.WampWebSocketClientFactory, ReconnectingClientFa
         self.retry(connector)
 
 if (__name__ == "__main__"):
+    if utils.is_rpi():
+        wiringpi.wiringPiSetupSys()
+
     parser = configparser.ConfigParser()
     try:
         parser.read(os.getcwd() + "/config.ini")

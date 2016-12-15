@@ -18,7 +18,6 @@ class Sensors():
         self.mcp9808_list = []
         self.ds18b20_list = []
         if utils.is_rpi():
-            wiringpi.wiringPiSetupSys()
             self.scan_mcp_9808()
             self.scan_ds18b20()
             self.ID = ID
@@ -28,6 +27,7 @@ class Sensors():
         self.ds18b20_list = []
         for file_path in Path('/sys/bus/w1/devices/').glob('*/w1_slave'):
             self.ds18b20_list.append(file_path)
+
 
     def scan_mcp_9808(self):
         self.mcp9808_list = []
@@ -66,7 +66,7 @@ class Sensors():
         return sensors
 
     def readSensor(self, sensortype, ID):
-        if (sensortype == "MCP9808"):
+        if sensortype == "MCP9808" :
             val = self.read_temperature_mcp9808_i2c(ID)
             sensorid = 0
             for mcp9808 in self.mcp9808_list:
