@@ -15,7 +15,7 @@ def is_rpi_with_display_hat():
         except Exception as e:
             print("exception detecting hat: {}".format(e))
     return False
-    
+
 
 def get_mac_addr(iface):
     with open("/sys/class/net/{}/address".format(iface), "r") as addrfile:
