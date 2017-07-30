@@ -21,11 +21,6 @@ if utils.is_rpi():
     import wiringpi
 
 from sensor import Sensors
-from display import Display
-
-
-user=""
-secret=""
 
 class MyComponent(ApplicationSession):
 
@@ -36,11 +31,9 @@ class MyComponent(ApplicationSession):
             return utils.get_mac_addr('eno1')
 
     def onLeave(self, details):
-        self.display.display_line(2, "Left session")
         print("Leaving session {} ", details)
 
     def onDisconnect(self):
-        self.display.display_line(2, "Disconnected")
         print("Disconnected")
 
     def onChallenge(self, challenge):
@@ -58,7 +51,6 @@ class MyComponent(ApplicationSession):
 
     def __init__(self, config):
         super(MyComponent, self).__init__(config)
-        self.display = Display()
         self.sensors = Sensors(self.deviceId())
         self.rev = utils.get_git_rev()
 
@@ -77,49 +69,35 @@ class MyComponent(ApplicationSession):
 
         def uptimefunc():
             upt = int(uptime())
-            self.display.display_line(1, "Uptime: {}".format(upt))
             return upt
 
         def ip():
             retval = utils.get_my_ip()
-            self.display.display_line(0, "IP: {}".format(retval))
             return retval
 
         def revfunc():
             return self.rev;
 
-        self.display.display_line(2, "Connected")
         print("session joined {} ".format(self.deviceId()))
 
-        getsensorsfuncname = "com.geirbjune.weather.{}.sensors".format(self.deviceId())
-        getsensorvaluefuncname = "com.geirbjune.weather.{}.getsensor".format(self.deviceId())
-
-        prefix = "com.geirbjune.utils.{}".format(self.deviceId())
-        uptimefuncname = "{}.uptime".format(prefix)
-        ipfuncname = "{}.ip".format(prefix)
-        revfuncname = "{}.revision".format(prefix)
-
-        yield self.register(uptimefunc, uptimefuncname)
-        yield self.register(ip, ipfuncname)
-        yield self.register(revfunc, revfuncname)
-        yield self.register(getsensors, getsensorsfuncname)
-        yield self.register(getsensorvalue, getsensorvaluefuncname)
-
-        retry = 5
         done = False
-        while (retry > 0 and not done):
+        registered = False
+        while True:
             try:
-                self.call(u'com.geirbjune.weather.register', self.deviceId())
-                done = True
+                starttime = uptime()
+                if (not registered):
+                    yield self.call(u'com.geirbjune.weather.register', self.deviceId())
+                    registered = True
+
+                yield self.call(u'com.geirbjune.weather.heartbeat', self.deviceId())
+                print("Sent heartbeat")
 
             except Exception as e:
-                retry -= 1
-                time.sleep(5)
-                print("register exception: {}".format(e))
-
-        if (not done):
-            print("Error registering")
+                print("exception: {}".format(e))
                     
+            time_taken = uptime() - starttime
+            time.sleep(30 - time_taken)
+                
                 
 class MyClientFactory(websocket.WampWebSocketClientFactory, ReconnectingClientFactory):
     maxDelay = 30
@@ -148,17 +126,6 @@ if (__name__ == "__main__"):
     global secret
     secret = parser.get("auth", "secret", fallback="none")
 
-    log.startLogging(sys.stdout)
-    component_config = types.ComponentConfig(realm = "realm1")
-    session_factory = wamp.ApplicationSessionFactory(config = component_config)
-    session_factory.session = MyComponent
-
-    transport_factory = MyClientFactory(session_factory)
-
-    transport_factory.host = 'test.geirbjune.com'
-    transport_factory.port = 8080
-    transport_factory.resource = '/ws'
-    websocket.connectWS(transport_factory)
-
-    reactor.run()
+    runner = ApplicationRunner(url=u'ws://test.geirbjune.com:8080/ws', realm=u'realm1')
+    runner.run(MyComponent)
     print("Exited runner")
