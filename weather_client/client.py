@@ -54,29 +54,9 @@ class MyComponent(ApplicationSession):
         self.sensors = Sensors(self.deviceId())
         self.rev = utils.get_git_rev()
 
-
     @inlineCallbacks
     def onJoin(self, details):
-
         self.isConnected = True
-
-        def getsensors():
-            sensors = self.sensors.getSensors()
-            return sensors
-
-        def getsensorvalue(sensortype, id):
-            return self.sensors.readSensor(sensortype, id)
-
-        def uptimefunc():
-            upt = int(uptime())
-            return upt
-
-        def ip():
-            retval = utils.get_my_ip()
-            return retval
-
-        def revfunc():
-            return self.rev;
 
         print("session joined {} ".format(self.deviceId()))
 
@@ -92,24 +72,16 @@ class MyComponent(ApplicationSession):
                 yield self.call(u'com.geirbjune.weather.heartbeat', self.deviceId())
                 print("Sent heartbeat")
 
+                yield self.call(u'com.geirbjune.weather.logUptime', self.deviceId(),
+                                int(uptime()), self.rev, utils.get_my_ip())
             except Exception as e:
                 print("exception: {}".format(e))
+                registered = False
                     
-            time_taken = uptime() - starttime
-            time.sleep(30 - time_taken)
+            time_until_next = 60 - (uptime() - starttime)
+            time.sleep(time_until_next)
                 
                 
-class MyClientFactory(websocket.WampWebSocketClientFactory, ReconnectingClientFactory):
-    maxDelay = 30
-
-    def clientConnectionFailed(self, connector, reason):
-        print("Client connection failed .. retrying ..")
-        self.retry(connector)
-
-    def clientConnectionLost(self, connector, reason):
-        print("Client connection lost .. retrying ..")
-        self.retry(connector)
-
 if (__name__ == "__main__"):
     if utils.is_rpi():
         wiringpi.wiringPiSetupSys()
@@ -127,5 +99,5 @@ if (__name__ == "__main__"):
     secret = parser.get("auth", "secret", fallback="none")
 
     runner = ApplicationRunner(url=u'ws://test.geirbjune.com:8080/ws', realm=u'realm1')
-    runner.run(MyComponent)
+    runner.run(MyComponent, True, True)
     print("Exited runner")
