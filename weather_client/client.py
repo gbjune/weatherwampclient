@@ -7,11 +7,15 @@ from autobahn.twisted import wamp, websocket
 from twisted.python import log
 from twisted.internet import reactor
 from autobahn.wamp import types, auth
+from twisted.internet._sslverify import OpenSSLCertificateAuthorities
+from twisted.internet.ssl import CertificateOptions
 
 import time
 from uptime import uptime
 import sys
 import os
+import six
+from OpenSSL import crypto
 import configparser
 import traceback
 
@@ -19,8 +23,6 @@ import utils
 
 if utils.is_rpi():
     import wiringpi
-
-from sensor import Sensors
 
 class MyComponent(ApplicationSession):
 
@@ -51,7 +53,6 @@ class MyComponent(ApplicationSession):
 
     def __init__(self, config):
         super(MyComponent, self).__init__(config)
-        self.sensors = Sensors(self.deviceId())
         self.rev = utils.get_git_rev()
 
     @inlineCallbacks
@@ -98,6 +99,16 @@ if (__name__ == "__main__"):
     global secret
     secret = parser.get("auth", "secret", fallback="none")
 
-    runner = ApplicationRunner(url=u'ws://test.geirbjune.com:8080/ws', realm=u'realm1')
+    cacert = crypto.load_certificate(
+        crypto.FILETYPE_PEM,
+        six.u(open(os.getcwd() + "/server_cert.pem", 'r').read()))
+
+    options = CertificateOptions(
+        trustRoot=OpenSSLCertificateAuthorities([cacert]),
+        )
+
+    runner = ApplicationRunner(url=u'wss://test.geirbjune.com:8080/ws',
+                               realm=u'realm1',
+                               ssl=options)
     runner.run(MyComponent, True, True)
     print("Exited runner")
