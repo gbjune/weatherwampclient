@@ -19,6 +19,8 @@ from OpenSSL import crypto
 import configparser
 import traceback
 
+import MCP9808 as MCP9808
+
 import utils
 
 if utils.is_rpi():
@@ -57,6 +59,7 @@ class MyComponent(ApplicationSession):
 
     @inlineCallbacks
     def onJoin(self, details):
+        mcp9808 = MCP9808.MCP9808()
         self.isConnected = True
 
         print("session joined {} ".format(self.deviceId()))
@@ -75,6 +78,13 @@ class MyComponent(ApplicationSession):
 
                 yield self.call(u'com.geirbjune.weather.logUptime', self.deviceId(),
                                 int(uptime()), self.rev, utils.get_my_ip())
+
+                mcp9808temps = mcp9808.read_temperatures(self.deviceId())
+                for temp in mcp9808temps:
+                    print("Temperature: {} sensors {}".format(temp.temperature, temp.deviceid))
+                    yield self.call(u'com.geirbjune.weather.logTemperature',
+                                    temp.deviceid, temp.temperature, 0)
+
             except Exception as e:
                 print("exception: {}".format(e))
                 registered = False
