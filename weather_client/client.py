@@ -20,7 +20,7 @@ import configparser
 import traceback
 
 import MCP9808 as MCP9808
-
+import BMP180Wrapper as BMP180Wrapper
 import utils
 
 if utils.is_rpi():
@@ -60,6 +60,7 @@ class MyComponent(ApplicationSession):
     @inlineCallbacks
     def onJoin(self, details):
         mcp9808 = MCP9808.MCP9808()
+        bmp180 = BMP180Wrapper.BMP180Wrapper(self.deviceId())
         self.isConnected = True
 
         print("session joined {} ".format(self.deviceId()))
@@ -85,6 +86,17 @@ class MyComponent(ApplicationSession):
                     yield self.call(u'com.geirbjune.weather.logTemperature',
                                     temp.deviceid, temp.temperature, 0)
 
+                (deviceid, temperature, pressure) = bmp180.read_data(190)
+                if (temperature is not None):
+                    print("Temperature: {} sensors {}".format(temperature, deviceid))
+                    yield self.call(u'com.geirbjune.weather.logTemperature',
+                                    deviceid, temperature, 0)
+
+                if (pressure is not None):
+                    print("Pressure: {}".format(pressure))
+                    yield self.call(u'com.geirbjune.weather.logPressure',
+                                    self.deviceId(), pressure, 0)
+                    
             except Exception as e:
                 print("exception: {}".format(e))
                 registered = False
