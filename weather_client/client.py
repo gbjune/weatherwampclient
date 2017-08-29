@@ -1,23 +1,15 @@
-
-import asyncio
 from autobahn.twisted.wamp import ApplicationRunner, ApplicationSession
 from twisted.internet.defer import inlineCallbacks
-from twisted.internet.protocol import ReconnectingClientFactory
-from autobahn.twisted import wamp, websocket
-from twisted.python import log
-from twisted.internet import reactor
-from autobahn.wamp import types, auth
+from autobahn.wamp import auth
 from twisted.internet._sslverify import OpenSSLCertificateAuthorities
 from twisted.internet.ssl import CertificateOptions
 
 import time
 from uptime import uptime
-import sys
 import os
 import six
 from OpenSSL import crypto
 import configparser
-import traceback
 
 import MCP9808 as MCP9808
 import BMP180Wrapper as BMP180Wrapper
@@ -25,6 +17,7 @@ import utils
 
 if utils.is_rpi():
     import wiringpi
+
 
 class MyComponent(ApplicationSession):
 
@@ -44,8 +37,9 @@ class MyComponent(ApplicationSession):
         self.log.info("Challenge accepted")
         if challenge.method == u"wampcra":
             global secret
-            signature = auth.compute_wcs(secret.encode("utf8"),
-                                         challenge.extra['challenge'].encode("utf8"))
+            signature = auth.compute_wcs(
+                secret.encode("utf8"),
+                challenge.extra['challenge'].encode("utf8"))
             return signature.decode('ascii')
 
     def onConnect(self):
@@ -65,30 +59,36 @@ class MyComponent(ApplicationSession):
 
         print("session joined {} ".format(self.deviceId()))
 
-        done = False
         registered = False
         while True:
             try:
                 starttime = uptime()
                 if (not registered):
-                    yield self.call(u'com.geirbjune.weather.register', self.deviceId())
+                    yield self.call(u'com.geirbjune.weather.register',
+                                    self.deviceId())
                     registered = True
 
-                yield self.call(u'com.geirbjune.weather.heartbeat', self.deviceId())
+                yield self.call(u'com.geirbjune.weather.heartbeat',
+                                self.deviceId())
                 print("Sent heartbeat")
 
-                yield self.call(u'com.geirbjune.weather.logUptime', self.deviceId(),
-                                int(uptime()), self.rev, utils.get_my_ip())
+                yield self.call(u'com.geirbjune.weather.logUptime',
+                                self.deviceId(),
+                                int(uptime()),
+                                self.rev,
+                                utils.get_my_ip())
 
                 mcp9808temps = mcp9808.read_temperatures(self.deviceId())
                 for temp in mcp9808temps:
-                    print("Temperature: {} sensors {}".format(temp.temperature, temp.deviceid))
+                    print("Temperature: {} sensors {}".format(
+                        temp.temperature, temp.deviceid))
                     yield self.call(u'com.geirbjune.weather.logTemperature',
                                     temp.deviceid, temp.temperature, 0)
 
                 (deviceid, temperature, pressure) = bmp180.read_data(190)
                 if (temperature is not None):
-                    print("Temperature: {} sensors {}".format(temperature, deviceid))
+                    print("Temperature: {} sensors {}".format(
+                        temperature, deviceid))
                     yield self.call(u'com.geirbjune.weather.logTemperature',
                                     deviceid, temperature, 0)
 
@@ -96,15 +96,15 @@ class MyComponent(ApplicationSession):
                     print("Pressure: {}".format(pressure))
                     yield self.call(u'com.geirbjune.weather.logPressure',
                                     self.deviceId(), pressure, 0)
-                    
+
             except Exception as e:
                 print("exception: {}".format(e))
                 registered = False
-                    
+
             time_until_next = 60 - (uptime() - starttime)
             time.sleep(time_until_next)
-                
-                
+
+
 if (__name__ == "__main__"):
     if utils.is_rpi():
         wiringpi.wiringPiSetupSys()
