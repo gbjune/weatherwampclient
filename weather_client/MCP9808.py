@@ -69,9 +69,8 @@ if (__name__ == "__main__"):
     wiringpi.wiringPiSetup()
     mcp = MCP9808()
     for sensor in mcp.mylist:
-        print("Sensor {} {}".format(sensor.DeviceID, sensor.fd))
+        print("Sensor 0x{:02x} {}".format(sensor.DeviceID, sensor.fd))
 
-    mcp.read_temperatures()
-    for result in mcp.resultlist:
+    for result in mcp.read_temperatures("-"):
         print("Sensor data: {} {}".format(result.deviceid, result.temperature))
 
