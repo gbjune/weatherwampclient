@@ -14,6 +14,7 @@ import configparser
 import MCP9808 as MCP9808
 import BMP180Wrapper as BMP180Wrapper
 import utils
+import DS18B20 as DS18B20
 
 if utils.is_rpi():
     import wiringpi
@@ -53,8 +54,9 @@ class MyComponent(ApplicationSession):
 
     @inlineCallbacks
     def onJoin(self, details):
-        mcp9808 = MCP9808.MCP9808()
+        mcp9808 = MCP9808.MCP9808(self.deviceId())
         bmp180 = BMP180Wrapper.BMP180Wrapper(self.deviceId())
+        ds18b20 = DS18B20.DS18B20(self.deviceId())
         self.isConnected = True
 
         print("session joined {} ".format(self.deviceId()))
@@ -78,7 +80,7 @@ class MyComponent(ApplicationSession):
                                 self.rev,
                                 utils.get_my_ip())
 
-                mcp9808temps = mcp9808.read_temperatures(self.deviceId())
+                mcp9808temps = mcp9808.read_temperatures()
                 for temp in mcp9808temps:
                     print("Temperature: {} sensors {}".format(
                         temp.temperature, temp.deviceid))
@@ -96,6 +98,12 @@ class MyComponent(ApplicationSession):
                     print("Pressure: {}".format(pressure))
                     yield self.call(u'com.geirbjune.weather.logPressure',
                                     self.deviceId(), pressure, 0)
+
+                result = ds18b20.read_temperatures()
+                if (result is not None):
+                    print("Temperature: {}".format(result.temperature))
+                    yield self.call(u'com.geirbjune.weather.logTemperature',
+                                    result.deviceid, result.temperature, 0)
 
             except Exception as e:
                 print("exception: {}".format(e))

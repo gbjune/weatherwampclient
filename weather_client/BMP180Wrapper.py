@@ -16,6 +16,9 @@ class BMP180Wrapper:
 
     def read_data(self, elevation):
         try:
+            if not self.bmp180.is_present():
+                return (self.deviceid_bmp180(), None, None)
+
             temperature = self.bmp180.read_temperature()
             pressure = self.bmp180.read_sealevel_pressure(elevation) / 1000
             
@@ -39,6 +42,7 @@ class BMP180Wrapper:
 
         except ValueError:
             print("BMP180 Value Error")
+            return (self.deviceid_bmp180(), None, None)
         
 
     def is_present(self):

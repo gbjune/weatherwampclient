@@ -36,7 +36,7 @@ class MCP9808:
     def deviceid(self, machineid, deviceaddr):
         return "{}:02:{:02d}".format(machineid, deviceaddr - 0x18)
 
-    def read_temperatures(self, machineid):
+    def read_temperatures(self):
         resultlist = []
         for mcp9808 in self.mylist:
             self.activate_mcp9808(mcp9808.fd)
@@ -49,20 +49,21 @@ class MCP9808:
             if sign:
                 temperature = 0 - (256 - temperature)
             resultlist.append(Measurement(
-                deviceid=self.deviceid(machineid, mcp9808.DeviceID),
+                deviceid=self.deviceid(self.id, mcp9808.DeviceID),
                 temperature=temperature))
             self.deactivate_mcp9808(mcp9808.fd)
         return resultlist
 
-    def __init__(self):
+    def __init__(self, deviceid):
+        self.id = deviceid
         self.scan_mcp_9808()
 
 
 if (__name__ == "__main__"):
     wiringpi.wiringPiSetup()
-    mcp = MCP9808()
+    mcp = MCP9808("device")
     for sensor in mcp.mylist:
         print("Sensor 0x{:02x} {}".format(sensor.DeviceID, sensor.fd))
 
-    for result in mcp.read_temperatures("-"):
+    for result in mcp.read_temperatures():
         print("Sensor data: {} {}".format(result.deviceid, result.temperature))
