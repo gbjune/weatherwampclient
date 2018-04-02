@@ -100,11 +100,11 @@ class BMP180(object):
 
     def is_present(self):
         value = wiringpi.wiringPiI2CReadReg16(self._device, 0xd0)
-        present = value != -1
+        present = value == 0x55
         if (present and (self.previous_present)):
             self._load_calibration()
         self.previous_present = present
-        return value != -1
+        return present
 
     def read_raw_temp(self):
         """Reads the raw (uncompensated) temperature from the sensor."""
