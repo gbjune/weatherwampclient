@@ -24,7 +24,7 @@ class BMP180Wrapper:
             
             if (temperature < -40):
                 print("BMP180 temperature out of range: {}".format(temperature))
-                temperature = bmp180.read_temperature()
+                temperature = self.bmp180.read_temperature()
 
             if (temperature < -40):
                 print("BMP180 temperature still out of range")
@@ -32,7 +32,7 @@ class BMP180Wrapper:
                 
             if (pressure < 80):
                 print("BMP180 pressure out of range: {}".format(pressure))
-                pressure = bmp180.read_sealevel_pressure(elevation) / 1000
+                pressure = self.bmp180.read_sealevel_pressure(elevation) / 1000
 
             if (pressure < 80):
                 print("BMP180 pressure still out of range: {}".format(pressure))
@@ -57,9 +57,9 @@ if (__name__ == '__main__'):
     # Scanning once for now
 
     if (wrapper.is_present()):
-        (temperature, pressure) = wrapper.read_data(0)
+        (id, temperature, pressure) = wrapper.read_data(0)
 
-        print("temperature: {} pressure {}".format(temperature, pressure))
+        print("id {} temperature: {} pressure {}".format(id, temperature, pressure))
 
     else:
         print("No BMP180 found")
