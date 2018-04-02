@@ -13,6 +13,7 @@ import configparser
 
 import MCP9808 as MCP9808
 import BMP180Wrapper as BMP180Wrapper
+import BMP280Wrapper as BMP280Wrapper
 import utils
 import DS18B20 as DS18B20
 
@@ -59,6 +60,7 @@ class MyComponent(ApplicationSession):
     def onJoin(self, details):
         mcp9808 = MCP9808.MCP9808(self.deviceId())
         bmp180 = BMP180Wrapper.BMP180Wrapper(self.deviceId())
+        bmp280 = BMP280Wrapper.BMP280Wrapper(self.deviceId())
         ds18b20 = DS18B20.DS18B20(self.deviceId())
         self.isConnected = True
 
@@ -91,6 +93,18 @@ class MyComponent(ApplicationSession):
                                     temp.deviceid, temp.temperature, 0)
 
                 (deviceid, temperature, pressure) = bmp180.read_data(190)
+                if (temperature is not None):
+                    print("Temperature: {} sensors {}".format(
+                        temperature, deviceid))
+                    yield self.call(u'com.geirbjune.weather.logTemperature',
+                                    deviceid, temperature, 0)
+
+                if (pressure is not None):
+                    print("Pressure: {}".format(pressure))
+                    yield self.call(u'com.geirbjune.weather.logPressure',
+                                    self.deviceId(), pressure, 0)
+
+                (deviceid, temperature, pressure) = bmp280.read_data(190)
                 if (temperature is not None):
                     print("Temperature: {} sensors {}".format(
                         temperature, deviceid))
