@@ -26,7 +26,10 @@ class MyComponent(ApplicationSession):
         try:
             return utils.get_mac_addr('eth0')
         except Exception as e:
-            return utils.get_mac_addr('eno1')
+            try:
+                return utils.get_mac_addr('wlan0')
+            except Exception as e2:
+                return utils.get_mac_addr('eno1')
 
     def onLeave(self, details):
         print("Leaving session {} ", details)
