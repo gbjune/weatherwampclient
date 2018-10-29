@@ -17,7 +17,7 @@ setup(
     url = "",
     packages=['weather_client'],
     long_description="",
-    install_requires=['crossbar', 'uptime', 'wiringpi'],
+    install_requires=['crossbar', 'uptime', 'Adafruit_GPIO', 'wiringpi'],
     classifiers=[
         "Development Status :: 3 - Alpha",
         "Topic :: Utilities",
