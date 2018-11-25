@@ -82,12 +82,16 @@ class BMP280(object):
         self._device = i2c.get_i2c_device(address, **kwargs)
         # Load calibration values.
         self.previous_present = False
-        self._load_calibration()
+        if self.is_present():
+            self._load_calibration()
         self._tfine = 0
 
     def is_present(self):
-        value = self._device.readU8(0xD0)
-        present  = value == 0x58
+        try:
+            value = self._device.readU8(0xD0)
+            present  = value == 0x58
+        except OSError:
+            present = False
         return present
     
     #reading two bytes of data from each address as signed or unsigned, based on the Bosch docs
